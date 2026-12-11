@@ -37,14 +37,15 @@ label[data-testid="stWidgetLabel"] p, label[data-testid="stWidgetLabel"] {
     color: #ffffff !important;
     font-weight: bold !important;
 }
-/* Ensure input container background is bright and internal values are completely dark */
+/* Ensure select boxes and date fields have dark, readable text */
 .stSelectbox div[data-baseweb="select"] > div {
     color: #111111 !important;
 }
-/* Targets Date Input text and field values */
-input[type="text"], input[type="date"], .stDateInput div, input {
-    color: #ffffff !important;
+/* Force absolute contrast inside all text inputs and datepicker inputs */
+input[type="text"], input[type="date"], .stDateInput div, input, div[data-baseweb="input"] {
+    color: #111111 !important;
     font-weight: bold !important;
+    -webkit-text-fill-color: #111111 !important;
 }
 .stButton>button {
     background-color: #2e7d46 !important;
