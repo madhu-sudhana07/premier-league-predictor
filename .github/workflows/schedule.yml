@@ -6,6 +6,10 @@ on:
     - cron: '0 0 * * 3'
   workflow_dispatch: # Allows manual trigger at any time from the GitHub interface
 
+# --- ADDED TO SOLVE THE 403 PERMISSION ERROR ---
+permissions:
+  contents: write
+
 jobs:
   run-pipeline:
     runs-on: ubuntu-latest
@@ -25,7 +29,6 @@ jobs:
 
     - name: Run Modeling Pipeline
       run: |
-        # We can write a simple python script to automate downloading and retraining
         python -c "
         import requests, io, pandas as pd, numpy as np, xgboost as xgb, optuna
         from sklearn.utils.class_weight import compute_sample_weight
