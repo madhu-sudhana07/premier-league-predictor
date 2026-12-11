@@ -43,7 +43,7 @@ label[data-testid="stWidgetLabel"] p, label[data-testid="stWidgetLabel"] {
 }
 /* Targets Date Input text and field values */
 input[type="text"], input[type="date"], .stDateInput div, input {
-    color: #111111 !important;
+    color: #ffffff !important;
     font-weight: bold !important;
 }
 .stButton>button {
