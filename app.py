@@ -4,6 +4,50 @@ import numpy as np
 import xgboost as xgb
 import datetime
 
+# Configure page styling first
+st.set_page_config(page_title="Premier League Predictor", page_icon="⚽", layout="centered")
+
+# Inject sporty theme CSS (pitch green gradient and card containers)
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background: linear-gradient(135deg, #112d1b 0%, #08140c 100%);
+        color: #ffffff;
+    }
+    div[data-testid="stMetric"] {
+        background-color: #1a4228;
+        border: 2px solid #2e7d46;
+        border-radius: 10px;
+        padding: 15px;
+        text-align: center;
+    }
+    div[data-testid="stMetricLabel"] {
+        color: #a3f7bf !important;
+        font-weight: bold;
+    }
+    div[data-testid="stMetricValue"] {
+        color: #ffffff !important;
+    }
+    h1, h2, h3, p, span, label {
+        color: #ffffff !important;
+    }
+    .stButton>button {
+        background-color: #2e7d46 !important;
+        color: white !important;
+        font-weight: bold !important;
+        border-radius: 20px !important;
+        border: none !important;
+        padding: 10px 24px !important;
+    }
+    .stButton>button:hover {
+        background-color: #3f9c5a !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
 @st.cache_resource
 def load_assets():
     # 1. Initialize empty model and load native JSON
@@ -57,18 +101,18 @@ def get_latest_stats(team_name, is_home, match_date):
 all_teams = sorted(list(set(df_master['HomeTeam'].tolist() + df_master['AwayTeam'].tolist())))
 
 # --- STREAMLIT UI ---
-st.title("🏆 Premier League Match Predictor")
-st.markdown("Predict upcoming fixtures using our tuned XGBoost model and historical form analysis.")
+st.title("⚽ Premier League Match Predictor 🏆")
+st.markdown("🚀 Predict upcoming fixtures using our tuned XGBoost model and historical form analysis.")
 
 col1, col2 = st.columns(2)
 with col1:
-    home_team = st.selectbox("Home Team", all_teams, index=all_teams.index("Arsenal"))
+    home_team = st.selectbox("🏠 Home Team", all_teams, index=all_teams.index("Arsenal"))
 with col2:
-    away_team = st.selectbox("Away Team", all_teams, index=all_teams.index("Man United"))
+    away_team = st.selectbox("✈️ Away Team", all_teams, index=all_teams.index("Man United"))
 
-match_date = st.date_input("Match Date", datetime.date.today() + datetime.timedelta(days=1))
+match_date = st.date_input("📅 Match Date", datetime.date.today() + datetime.timedelta(days=1))
 
-if st.button("Predict Match"):
+if st.button("🎯 Run Prediction Engine"):
     if home_team == away_team:
         st.error("Home and Away teams cannot be the same!")
     else:
