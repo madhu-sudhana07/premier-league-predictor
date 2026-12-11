@@ -1,4 +1,3 @@
-```yaml
 name: Retrain and Sync Predictor
 
 on:
@@ -86,4 +85,3 @@ jobs:
         git add xgboost_pl_model.json master_historical_data.csv
         git commit -m "Scheduled Automated Update (Wednesday)" || exit 0
         git push
-```
