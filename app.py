@@ -7,44 +7,57 @@ import datetime
 # Configure page styling first
 st.set_page_config(page_title="Premier League Predictor", page_icon="⚽", layout="centered")
 
-# Inject sporty theme CSS (pitch green gradient and card containers)
+# Inject sporty theme CSS (pitch green gradient and card containers with clear input text contrast)
 st.markdown(
-    """
-    <style>
-    .stApp {
-        background: linear-gradient(135deg, #112d1b 0%, #08140c 100%);
-        color: #ffffff;
-    }
-    div[data-testid="stMetric"] {
-        background-color: #1a4228;
-        border: 2px solid #2e7d46;
-        border-radius: 10px;
-        padding: 15px;
-        text-align: center;
-    }
-    div[data-testid="stMetricLabel"] {
-        color: #a3f7bf !important;
-        font-weight: bold;
-    }
-    div[data-testid="stMetricValue"] {
-        color: #ffffff !important;
-    }
-    h1, h2, h3, p, span, label {
-        color: #ffffff !important;
-    }
-    .stButton>button {
-        background-color: #2e7d46 !important;
-        color: white !important;
-        font-weight: bold !important;
-        border-radius: 20px !important;
-        border: none !important;
-        padding: 10px 24px !important;
-    }
-    .stButton>button:hover {
-        background-color: #3f9c5a !important;
-    }
-    </style>
-    """,
+    """<style>
+.stApp {
+    background: linear-gradient(135deg, #112d1b 0%, #08140c 100%);
+    color: #ffffff;
+}
+div[data-testid="stMetric"] {
+    background-color: #1a4228;
+    border: 2px solid #2e7d46;
+    border-radius: 10px;
+    padding: 15px;
+    text-align: center;
+}
+div[data-testid="stMetricLabel"] {
+    color: #a3f7bf !important;
+    font-weight: bold;
+}
+div[data-testid="stMetricValue"] {
+    color: #ffffff !important;
+}
+/* Global typography overrides */
+.stApp h1, .stApp h2, .stApp h3, .stApp p, .stApp span {
+    color: #ffffff !important;
+}
+/* Target input element labels explicitly to make sure they display in white */
+label[data-testid="stWidgetLabel"] p, label[data-testid="stWidgetLabel"] {
+    color: #ffffff !important;
+    font-weight: bold !important;
+}
+/* Ensure input container background is bright and internal values are completely dark */
+.stSelectbox div[data-baseweb="select"] > div {
+    color: #111111 !important;
+}
+/* Targets Date Input text and field values */
+input[type="text"], input[type="date"], .stDateInput div, input {
+    color: #111111 !important;
+    font-weight: bold !important;
+}
+.stButton>button {
+    background-color: #2e7d46 !important;
+    color: white !important;
+    font-weight: bold !important;
+    border-radius: 20px !important;
+    border: none !important;
+    padding: 10px 24px !important;
+}
+.stButton>button:hover {
+    background-color: #3f9c5a !important;
+}
+</style>""",
     unsafe_allow_html=True
 )
 
@@ -91,7 +104,7 @@ def get_latest_stats(team_name, is_home, match_date):
             draws.append(0)
 
     prefix = 'Home_' if is_home else 'Away_'
-    return { 
+    return {
         f'{prefix}Rest_Days': float(rest_days),
         f'{prefix}Goals_Scored_Rolling_5': float(np.mean(scored)),
         f'{prefix}Goals_Conceded_Rolling_5': float(np.mean(conceded)),
