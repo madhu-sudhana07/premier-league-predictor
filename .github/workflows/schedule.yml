@@ -1,0 +1,89 @@
+```yaml
+name: Retrain and Sync Predictor
+
+on:
+  schedule:
+    # Scheduled to run at 00:00 UTC (5:30 AM IST) every Wednesday
+    - cron: '0 0 * * 3'
+  workflow_dispatch: # Allows manual trigger at any time from the GitHub interface
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+
+    - name: Set up Python 3.10
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+
+    - name: Install Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pandas numpy xgboost optuna scikit-learn requests
+
+    - name: Run Modeling Pipeline
+      run: |
+        # We can write a simple python script to automate downloading and retraining
+        python -c "
+        import requests, io, pandas as pd, numpy as np, xgboost as xgb, optuna
+        from sklearn.utils.class_weight import compute_sample_weight
+        
+        print('Fetching latest data...')
+        seasons = ['2021', '2122', '2223', '2324', '2425', '2526', '2627']
+        base_url = 'https://www.football-data.co.uk/mmz4281/{}/E0.csv'
+        dataframes = []
+        for s in seasons:
+            try:
+                r = requests.get(base_url.format(s))
+                if r.status_code == 200:
+                    df_s = pd.read_csv(io.StringIO(r.text))
+                    df_s['Season_Code'] = s
+                    dataframes.append(df_s)
+            except: continue
+        df_all = pd.concat(dataframes, ignore_index=True)
+        df_all['Date'] = pd.to_datetime(df_all['Date'], format='mixed', dayfirst=True)
+        df_all = df_all.sort_values(by=['Date']).reset_index(drop=True)
+        df_all['Target'] = df_all['FTR'].map({'A': 0, 'D': 1, 'H': 2})
+        df_master = df_all[['Season_Code', 'Date', 'HomeTeam', 'AwayTeam', 'FTHG', 'FTAG', 'Target']].dropna().copy()
+        df_master.to_csv('master_historical_data.csv', index=False)
+        
+        # Features & Training
+        home_df = df_master[['Date', 'Season_Code', 'HomeTeam', 'FTHG', 'FTAG']].copy().rename(columns={'HomeTeam': 'Team', 'FTHG': 'Goals_Scored', 'FTAG': 'Goals_Conceded'})
+        home_df['Is_Home'] = 1
+        away_df = df_master[['Date', 'Season_Code', 'AwayTeam', 'FTAG', 'FTHG']].copy().rename(columns={'AwayTeam': 'Team', 'FTAG': 'Goals_Scored', 'FTHG': 'Goals_Conceded'})
+        away_df['Is_Home'] = 0
+        team_timeline = pd.concat([home_df, away_df]).sort_values(by=['Team', 'Date']).reset_index(drop=True)
+        team_timeline['Rest_Days'] = team_timeline.groupby('Team')['Date'].diff().dt.days.fillna(14)
+        team_timeline['Is_Draw'] = (team_timeline['Goals_Scored'] == team_timeline['Goals_Conceded']).astype(int)
+        
+        for col in ['Goals_Scored', 'Goals_Conceded']:
+            team_timeline[f'{col}_Rolling_5'] = team_timeline.groupby(['Team', 'Season_Code'])[col].transform(lambda x: x.shift(1).rolling(5, min_periods=1).mean())
+        team_timeline['Draws_Rolling_5'] = team_timeline.groupby(['Team', 'Season_Code'])['Is_Draw'].transform(lambda x: x.shift(1).rolling(5, min_periods=1).sum())
+        
+        home_features = team_timeline[team_timeline['Is_Home'] == 1].drop(columns=['Is_Home', 'Goals_Scored', 'Goals_Conceded', 'Is_Draw']).rename(columns={'Team': 'HomeTeam'})
+        home_features.columns = ['Date', 'Season_Code', 'HomeTeam'] + [f'Home_{c}' for c in home_features.columns if c not in ['Date', 'Season_Code', 'HomeTeam']]
+        away_features = team_timeline[team_timeline['Is_Home'] == 0].drop(columns=['Is_Home', 'Goals_Scored', 'Goals_Conceded', 'Is_Draw']).rename(columns={'Team': 'AwayTeam'})
+        away_features.columns = ['Date', 'Season_Code', 'AwayTeam'] + [f'Away_{c}' for c in away_features.columns if c not in ['Date', 'Season_Code', 'AwayTeam']]
+        
+        df_model = df_master.merge(home_features, on=['Date', 'Season_Code', 'HomeTeam'], how='left').merge(away_features, on=['Date', 'Season_Code', 'AwayTeam'], how='left').dropna().reset_index(drop=True)
+        features = ['Home_Rest_Days', 'Away_Rest_Days', 'Home_Goals_Scored_Rolling_5', 'Home_Goals_Conceded_Rolling_5', 'Away_Goals_Scored_Rolling_5', 'Away_Goals_Conceded_Rolling_5', 'Home_Draws_Rolling_5', 'Away_Draws_Rolling_5']
+        X, y = df_model[features], df_model['Target'].astype(int)
+        
+        full_weights = compute_sample_weight(class_weight='balanced', y=y)
+        clf = xgb.XGBClassifier(n_estimators=135, learning_rate=0.03, max_depth=2, random_state=42)
+        clf.fit(X, y, sample_weight=full_weights)
+        clf.save_model('xgboost_pl_model.json')
+        print('Pipeline ran successfully!')
+        "
+
+    - name: Commit and Push Updated Data & Model
+      run: |
+        git config --global user.name "GitHub Actions Bot"
+        git config --global user.email "actions@github.com"
+        git add xgboost_pl_model.json master_historical_data.csv
+        git commit -m "Scheduled Automated Update (Wednesday)" || exit 0
+        git push
+```
