@@ -42,7 +42,7 @@ label[data-testid="stWidgetLabel"] p, label[data-testid="stWidgetLabel"] {
     color: #111111 !important;
 }
 /* Force absolute contrast inside all text inputs and datepicker inputs */
-input[type="text"], input[type="date"], .stDateInput div, input, div[data-baseweb="input"] {
+.stDateInput input, div[data-baseweb="input"] input, input[type="text"], input[type="date"], .stDateInput div, input {
     color: #111111 !important;
     font-weight: bold !important;
     -webkit-text-fill-color: #111111 !important;
