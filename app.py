@@ -1,32 +1,64 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
-import xgboost as xgb  # Make sure this is imported
+import xgboost as xgb
 import datetime
-# You can remove 'import joblib' completely as we no longer need it
 
 @st.cache_resource
 def load_assets():
-    # 1. Initialize an empty XGBoost classifier
+    # 1. Initialize empty model and load native JSON
     model = xgb.XGBClassifier()
-    
-    # 2. Load the native JSON model (DO NOT use joblib here)
     model.load_model('xgboost_pl_model.json')
     
-    # 3. Load the historical data
+    # 2. Load the historical data
     df = pd.read_csv('master_historical_data.csv')
     df['Date'] = pd.to_datetime(df['Date'])
-    
     return model, df
 
 clf, df_master = load_assets()
 
-# Extract a list of all unique teams
+# Features list required by XGBoost in order
+features = [
+    'Home_Rest_Days', 'Away_Rest_Days',
+    'Home_Goals_Scored_Rolling_5', 'Home_Goals_Conceded_Rolling_5',
+    'Away_Goals_Scored_Rolling_5', 'Away_Goals_Conceded_Rolling_5',
+    'Home_Draws_Rolling_5', 'Away_Draws_Rolling_5'
+]
+
+def get_latest_stats(team_name, is_home, match_date):
+    # Filter matches where this team played either home or away
+    team_matches = df_master[(df_master['HomeTeam'] == team_name) | (df_master['AwayTeam'] == team_name)].sort_values('Date').tail(5)
+    
+    # Calculate rest days between match date and last match played
+    rest_days = (pd.to_datetime(match_date) - team_matches['Date'].iloc[-1]).days
+    
+    scored, conceded, draws = [], [], []
+    for _, row in team_matches.iterrows():
+        if row['HomeTeam'] == team_name:
+            scored.append(row['FTHG'])
+            conceded.append(row['FTAG'])
+        else:
+            scored.append(row['FTAG'])
+            conceded.append(row['FTHG'])
+            
+        if row['FTHG'] == row['FTAG']:
+            draws.append(1)
+        else:
+            draws.append(0)
+            
+    prefix = 'Home_' if is_home else 'Away_'
+    return {
+        f'{prefix}Rest_Days': float(rest_days),
+        f'{prefix}Goals_Scored_Rolling_5': float(np.mean(scored)),
+        f'{prefix}Goals_Conceded_Rolling_5': float(np.mean(conceded)),
+        f'{prefix}Draws_Rolling_5': float(sum(draws))
+    }
+
 all_teams = sorted(list(set(df_master['HomeTeam'].tolist() + df_master['AwayTeam'].tolist())))
 
-# 2. Build the Web UI
+# --- STREAMLIT UI ---
 st.title("🏆 Premier League Match Predictor")
-st.markdown("Predict upcoming fixtures using an XGBoost model trained on 6 years of match data.")
+st.markdown("Predict upcoming fixtures using our tuned XGBoost model and historical form analysis.")
 
 col1, col2 = st.columns(2)
 with col1:
@@ -36,21 +68,32 @@ with col2:
 
 match_date = st.date_input("Match Date", datetime.date.today() + datetime.timedelta(days=1))
 
-# 3. Prediction Logic
 if st.button("Predict Match"):
     if home_team == away_team:
         st.error("Home and Away teams cannot be the same!")
     else:
-        # (Insert the get_latest_stats() function here from the Colab script)
-        # ...
-        
-        # Format the output using Streamlit metrics
-        st.subheader(f"Prediction: {home_team} vs {away_team}")
-        
-        # Example probability outputs (replace with actual inference variables)
-        prob_home, prob_draw, prob_away = 55.2, 25.1, 19.7 
-        
-        c1, c2, c3 = st.columns(3)
-        c1.metric(label=f"{home_team} Win", value=f"{prob_home}%")
-        c2.metric(label="Draw", value=f"{prob_draw}%")
-        c3.metric(label=f"{away_team} Win", value=f"{prob_away}%")
+        try:
+            # 1. Compute rolling statistics
+            home_stats = get_latest_stats(home_team, True, match_date)
+            away_stats = get_latest_stats(away_team, False, match_date)
+            
+            # 2. Build model inputs
+            input_data = {**home_stats, **away_stats}
+            input_df = pd.DataFrame([input_data])[features]
+            
+            # 3. Model Inference
+            probs = clf.predict_proba(input_df)[0]
+            
+            prob_away = round(probs[0] * 100, 2)
+            prob_draw = round(probs[1] * 100, 2)
+            prob_home = round(probs[2] * 100, 2)
+            
+            st.subheader(f"Prediction: {home_team} vs {away_team}")
+            
+            c1, c2, c3 = st.columns(3)
+            c1.metric(label=f"{home_team} Win", value=f"{prob_home}%")
+            c2.metric(label="Draw", value=f"{prob_draw}%")
+            c3.metric(label=f"{away_team} Win", value=f"{prob_away}%")
+            
+        except Exception as e:
+            st.error(f"Inference Error: {e}")
